@@ -177,7 +177,7 @@ WII_REMOTE = Control(
            "No stick. For Wii games in Dolphin or games played with d-pad and motion."))
 
 # ------------------------------------------------------------------ Xbox 360
-# Coordenadas: captura del modo «Xbox 360» de DSU Controller en un iPhone (924 × 2000).
+# Coordenadas: captura del modo «Xbox 360» de DSU Controller en un teléfono (924 × 2000 px).
 # Se usa acostado como el Classic: arriba del teléfono a TU izquierda. Así LT/LB quedan
 # arriba a la izquierda, RT/RB arriba a la derecha, el stick de arriba del teléfono es el
 # IZQUIERDO, la cruceta queda abajo a la izquierda y A B X Y arriba a la derecha.
