@@ -22,6 +22,7 @@ UDP (DSU / cemuhook)  →  protocolo.ClienteDSU  →  motor.Motor (thread)
 | `app/core/calibracion.py` | Pure analysis functions and the calibration wizard (a state machine fed with packets). |
 | `app/core/transformar.py` | Raw state → logical state: button mapping, stick matrix, dead zone, gyro axes, signs and units. |
 | `app/core/salidas.py` | Virtual DS4 (re-sent at a fixed 250 Hz), Xbox 360, DSU server. |
+| `app/core/jugadores.py` | Several players at once: one `Motor` + profile per player, per-player settings, ordered activation of the virtual controllers, configuration warnings. |
 | `app/core/motor.py` | Engine thread: connection, statistics, neutral state after 2 s without data. |
 | `app/ui/` | PySide6 interface: Connection, Controller, Calibration, Settings, Profiles, Play. |
 | `app/i18n.py` | English (default) and Spanish strings. |
@@ -56,3 +57,8 @@ UDP (DSU / cemuhook)  →  protocolo.ClienteDSU  →  motor.Motor (thread)
 8. **Profiles** are JSON files in `%APPDATA%\DSU-Pad\perfiles`; files from older versions are migrated on load.
 9. **Interface language** is stored in `%APPDATA%\DSU-Pad\ajustes.json` (`"idioma": "en" | "es"`) and applies on
    restart.
+10. **Two players.** Each player is an independent `Motor` (own thread, socket, profile and outputs); the UI edits
+    one player at a time (`Ventana.jugador`). Player 1's settings stay at the top level of `ajustes.json` so older
+    files keep working; Player 2's are under `"jugador2"`. Windows gives each virtual Xbox controller the first free
+    XInput slot, so *Enable both players* re-creates the controllers in order (Player 1 first). A player's DSU server
+    listens on the profile's port + the player index.

@@ -15,6 +15,8 @@
 | `test_controles.py` | Wii Classic and Wii Remote: default profiles, right stick, wizard end to end, learning an unexpected bit. |
 | `test_ds4_real.py` | Simulator → engine → virtual DS4 → SDL (all buttons, both sticks, gyro per axis, neutral after signal loss). Skipped without ViGEmBus or SDL. |
 | `test_ui.py` | The whole interface against the simulator for all three layouts, saving and reopening a profile. |
+| `test_jugadores.py` | Two players: per-player settings, DSU server ports, warnings, two simulated devices feeding two engines independently, creation order, and two real virtual Xbox 360 controllers read back through XInput (skipped without ViGEmBus). |
+| `test_ui_jugadores.py` | The interface with two simulated devices: separate connection, calibrating only Player 2, enabling both, Xbox for both, saving and reopening. |
 | `test_i18n.py` | English by default, Spanish strings, language switch saved in the settings. |
 
 `app/tests/simulador.py` reproduces a phone DSU app: slot 1, ~54 packets/s with ~33 new motion samples/s, repeated
@@ -29,6 +31,7 @@ timestamps, and the button bits of each layout.
 | Wii Classic: 17 buttons and both sticks through the virtual DS4 into SDL | ✓ | ✓ (also in an emulator) |
 | Wii Remote: buttons and motion | ✓ | not yet |
 | DSU server against a real Dolphin | — | not yet (tested with a test client) |
+| Two players: two virtual Xbox 360 controllers, each fed by its own device, in XInput order | ✓ | not yet (no game tested with two players) |
 | Installing ViGEmBus from the app | — | not yet |
 
 If you test a layout with a real device, please open an issue with the result and, if something differs, the bit the

@@ -112,6 +112,17 @@ Wii Remote y Wii Classic mandan los mismos botones que los perfiles de Dolphin d
 Activa *Xbox 360 virtual* y *Giroscopio → stick derecho*. Deja activo solo uno de los dos, DS4 o Xbox; si no, el
 juego verá dos controles.
 
+### Dos jugadores (cooperativo local)
+
+1. Cada jugador usa su propio teléfono con una app DSU.
+2. Elige **Jugador 1** o **Jugador 2** arriba a la izquierda. Las páginas Conexión, Control, Calibración, Ajustes y
+   Perfiles editan solo a ese jugador (su IP, su calibración y su perfil).
+3. En **Jugar**, *Usar mando Xbox 360 en los 2* deja solo la salida Xbox 360 en los dos perfiles (lo más compatible
+   con juegos cooperativos). Guarda cada perfil.
+4. *Activar los 2 jugadores* crea primero el control del Jugador 1, así el juego lo ve como el control 1.
+
+Si un jugador usa el servidor DSU, su puerto es el del perfil + el número de jugador (`26761`, `26762`).
+
 ## Solución de problemas
 
 | Problema | Qué revisar |

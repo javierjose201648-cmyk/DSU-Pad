@@ -23,7 +23,9 @@ class Foto:
 
 
 class Motor:
-    def __init__(self):
+    def __init__(self, indice=0):
+        self.indice = indice          # número de jugador (0 = Jugador 1)
+        self.salidas_listas = threading.Event()   # se marca tras (re)configurar las salidas
         self.estado = DETENIDO
         self._hilo = None
         self._activo = False
@@ -82,6 +84,10 @@ class Motor:
     def jugando(self):
         return self._quiere_jugar
 
+    @property
+    def corriendo(self):
+        return bool(self._hilo and self._hilo.is_alive() and self._activo)
+
     def escuchar(self, funcion):
         self._oyentes.append(funcion)
 
@@ -124,6 +130,12 @@ class Motor:
 
     def _configurar_salidas(self):
         self._reconfigurar = False
+        try:
+            self._crear_salidas()
+        finally:
+            self.salidas_listas.set()
+
+    def _crear_salidas(self):
         self._cerrar_salidas()
         self.error_salida = ""
         if not self._quiere_jugar or self._perfil is None:
@@ -143,7 +155,9 @@ class Motor:
                 errores.append(str(err))
         if cfg.get("dsu"):
             try:
-                self._servidor = S.ServidorDSU(cfg.get("dsu_puerto", 26761),
+                puerto = int(cfg.get("dsu_puerto", 26761) or 0)
+                puerto = puerto + self.indice if puerto else 0     # un puerto por jugador
+                self._servidor = S.ServidorDSU(puerto,
                                                crudo=self._perfil["orientacion"] == "fisica")
                 self._salidas.append(self._servidor)
             except Exception as err:
@@ -197,5 +211,6 @@ class Motor:
                         pass
         finally:
             self._cerrar_salidas()
+            self.salidas_listas.set()
             cliente.cerrar()
             self._cliente = None

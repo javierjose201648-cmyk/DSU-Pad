@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.0
+
+- Two players at the same time (local co-op): each player has their own DSU device, profile, calibration and
+  virtual controller. Pick **Player 1 / Player 2** at the top left to edit one; both keep running.
+- Play page: status of both players, *Enable both players* (Player 1's controller is always created first, so games
+  see it as controller 1) and *Use Xbox 360 controller for both*.
+- Warnings when both players point to the same device or mix controller types; each player's DSU server uses its own
+  port (profile port + player number).
+- `--simulador --simulador2` starts two simulated devices to try two players without phones.
+
 ## 1.2.1
 
 - Fixed the names of the four DSU face-button bits: the protocol's ○ was read as ✕ (and □ as △). The Wii Classic

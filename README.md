@@ -88,6 +88,13 @@ buttons as the DSU Controller app's Dolphin profiles.
 **XInput-only games.** Enable *Virtual Xbox 360* and *Gyro → right stick*. Keep only one of DS4 / Xbox enabled, or
 the game will see two controllers.
 
+**Two players (local co-op).** Each player uses their own phone with a DSU app. Pick **Player 1** or **Player 2**
+at the top left: the Connection, Controller, Calibration, Settings and Profiles pages then edit that player only
+(their own IP, calibration and profile). On **Play**, *Use Xbox 360 controller for both* leaves only the Xbox 360
+output in both profiles (the most compatible choice for co-op games), and *Enable both players* creates Player 1's
+controller first, so the game sees it as controller 1. If a player uses the DSU server, their port is the profile's
+port + the player number (`26761`, `26762`).
+
 ## Troubleshooting
 
 | Problem | What to check |

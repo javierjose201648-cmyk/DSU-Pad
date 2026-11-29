@@ -7,6 +7,9 @@ QListWidget#nav { background: #0f0f13; border: none; outline: none; padding-top:
 QListWidget#nav::item { padding: 12px 18px; border-left: 3px solid transparent; color: #a8a8b4; }
 QListWidget#nav::item:selected { background: #1d1d24; border-left: 3px solid #8d4fc7; color: #ffffff; }
 QListWidget#nav::item:hover { background: #18181e; }
+QWidget#lateral { background: #0f0f13; }
+QPushButton#jugador { text-align: left; padding: 8px 10px; background: #17171c; border-color: #26262e; }
+QPushButton#jugador:checked { background: #3a2a52; border-color: #8d4fc7; color: #ffffff; font-weight: 600; }
 QLabel#titulo { font-size: 17pt; font-weight: 600; }
 QLabel#sub { color: #9a9aa6; }
 QLabel#grande { font-size: 15pt; font-weight: 600; }

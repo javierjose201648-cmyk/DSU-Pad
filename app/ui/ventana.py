@@ -2,6 +2,7 @@
 import copy
 import os
 import queue
+import threading
 import time
 
 from PySide6.QtCore import QProcess, Qt, QTimer
@@ -14,9 +15,10 @@ from PySide6.QtWidgets import (
 
 from app.core import calibracion as C
 from app.core import controles as CT
+from app.core import jugadores as J
 from app.core import perfiles as PF
 from app.core import salidas as S
-from app.core.motor import BUSCANDO, CONECTADO, DETENIDO, SIN_DATOS, Motor
+from app.core.motor import BUSCANDO, CONECTADO, DETENIDO, SIN_DATOS
 from app.core.transformar import stick_logico
 
 
@@ -30,7 +32,7 @@ from app.i18n import T
 from app.ui.widgets import (AMBAR, MORADO, ROJO, TENUE, VERDE, JoyConWidget, MovimientoWidget,
                             Semaforo, StickWidget)
 
-VERSION = "1.2.1"
+VERSION = "1.3.0"
 
 
 def fuente_a_fisicos(perfil):
@@ -110,6 +112,7 @@ def tarjeta(*widgets, titulo=None):
     lay.setSpacing(8)
     if titulo:
         t = QLabel(titulo)
+        t.setObjectName("titulo_tarjeta")
         t.setStyleSheet("font-weight: 600; color: #c9b2ea;")
         lay.addWidget(t)
     for w in widgets:
@@ -170,26 +173,23 @@ class PaginaConexion(Pagina):
                          T("Abre la app DSU en tu teléfono (por ejemplo DSU Controller) y escribe aquí la IP que "
                            "muestra.", "Open the DSU app on your phone (for example DSU Controller) and type the IP "
                            "address it shows."))
-        a = v.ajustes
         self.ip = QComboBox()
         self.ip.setEditable(True)
         self.ip.setMinimumWidth(200)
-        for r in [a["ip"]] + [x for x in a.get("recientes", []) if x != a["ip"]]:
-            self.ip.addItem(r)
         self.puerto = QSpinBox()
         self.puerto.setRange(1, 65535)
-        self.puerto.setValue(int(a["puerto"]))
         self.boton = QPushButton(T("Conectar", "Connect"))
         self.boton.setObjectName("primario")
         self.boton.clicked.connect(self._alternar)
         self.ip.lineEdit().returnPressed.connect(self._alternar)
         self.auto = QCheckBox(T("Conectar sola al abrir la app", "Connect automatically on startup"))
-        self.auto.setChecked(bool(a.get("conectar_al_abrir")))
         self.auto.toggled.connect(self._guardar_auto)
-        self.lay.addWidget(tarjeta(
+        self.t_disp = tarjeta(
             fila(QLabel(T("IP del dispositivo", "Device IP")), self.ip, QLabel(T("Puerto", "Port")),
                  self.puerto, self.boton),
-            self.auto, titulo=T("Dispositivo DSU", "DSU device")))
+            self.auto, titulo=T("Dispositivo DSU", "DSU device"))
+        self.lay.addWidget(self.t_disp)
+        self.al_cambiar_jugador()
 
         self.luz = Semaforo()
         self.estado = etiqueta(T("Sin conectar", "Not connected"), "grande")
@@ -229,8 +229,25 @@ class PaginaConexion(Pagina):
         self._proc = None
         self.revisar_vigem()
 
+    def al_cambiar_jugador(self):
+        """Muestra la IP, el puerto y la casilla del jugador activo."""
+        a = self.v.conf
+        self.ip.blockSignals(True)
+        self.ip.clear()
+        for r in [a["ip"]] + [x for x in a.get("recientes", []) if x != a["ip"]]:
+            self.ip.addItem(r)
+        self.ip.setCurrentText(a["ip"])
+        self.ip.blockSignals(False)
+        self.puerto.setValue(int(a["puerto"]))
+        self.auto.blockSignals(True)
+        self.auto.setChecked(bool(a.get("conectar_al_abrir")))
+        self.auto.blockSignals(False)
+        titulo = self.t_disp.findChild(QLabel, "titulo_tarjeta")
+        if titulo is not None:
+            titulo.setText(T("Dispositivo DSU", "DSU device") + f" — {self.v.jugador.nombre}")
+
     def _guardar_auto(self, v):
-        self.v.ajustes["conectar_al_abrir"] = bool(v)
+        self.v.conf["conectar_al_abrir"] = bool(v)
         PF.guardar_ajustes(self.v.ajustes)
 
     def revisar_vigem(self):
@@ -297,10 +314,10 @@ class PaginaConexion(Pagina):
         ip = self.ip.currentText().strip()
         if not ip:
             return
-        a = self.v.ajustes
+        a = self.v.conf
         a["ip"], a["puerto"] = ip, self.puerto.value()
         a["recientes"] = ([ip] + [x for x in a.get("recientes", []) if x != ip])[:6]
-        PF.guardar_ajustes(a)
+        PF.guardar_ajustes(self.v.ajustes)
         self._t_conexion = time.monotonic()
         self.v.motor.conectar(ip, self.puerto.value(), self.v.perfil)
 
@@ -343,7 +360,7 @@ class PaginaConexion(Pagina):
         if sin:
             extra = T("<br>• Error de red de Windows: ", "<br>• Windows network error: ") + f.error_red \
                 if f.error_red else ""
-            ip, puerto = self.v.ajustes["ip"], self.v.ajustes["puerto"]
+            ip, puerto = self.v.conf["ip"], self.v.conf["puerto"]
             self.diag.setText(T(
                 f"No ha llegado nada desde <b>{ip}:{puerto}</b>.<br>"
                 "• ¿La app DSU está abierta y en primer plano en el teléfono? (si se bloquea la "
@@ -1234,7 +1251,7 @@ class PaginaPerfiles(Pagina):
 
     def recargar(self):
         self.lista.clear()
-        defecto = self.v.ajustes.get("perfil_por_defecto")
+        defecto = self.v.conf.get("perfil_por_defecto")
         for n in PF.listar():
             marca = (T("  ★ se usa al abrir", "  ★ used on startup") if n == defecto else "") + \
                     (T("  ● en uso", "  ● in use") if n == self.v.perfil["nombre"] else "")
@@ -1302,9 +1319,13 @@ class PaginaPerfiles(Pagina):
         nuevo = n and self._pedir(T("Renombrar", "Rename"), n)
         if nuevo and nuevo != n:
             p = PF.renombrar(n, nuevo)
-            if self.v.ajustes.get("perfil_por_defecto") == n:
-                self.v.ajustes["perfil_por_defecto"] = nuevo
-                PF.guardar_ajustes(self.v.ajustes)
+            for c in J.confs(self.v.ajustes):
+                if c.get("perfil_por_defecto") == n:
+                    c["perfil_por_defecto"] = nuevo
+            PF.guardar_ajustes(self.v.ajustes)
+            for j in self.v.jugadores:
+                if j is not self.v.jugador and j.perfil["nombre"] == n:
+                    j.perfil["nombre"] = nuevo
             if self.v.perfil["nombre"] == n:
                 self.v.poner_perfil(p, sucio=False)
             self.recargar()
@@ -1319,7 +1340,7 @@ class PaginaPerfiles(Pagina):
     def _por_defecto(self):
         n = self._sel()
         if n:
-            self.v.ajustes["perfil_por_defecto"] = n
+            self.v.conf["perfil_por_defecto"] = n
             PF.guardar_ajustes(self.v.ajustes)
             self.recargar()
 
@@ -1358,9 +1379,10 @@ class PaginaPerfiles(Pagina):
                                       T(f"¿Borrar el perfil «{n}»? No se puede deshacer.",
                                         f"Delete profile «{n}»? This cannot be undone.")) == QMessageBox.Yes:
             PF.borrar(n)
-            if self.v.ajustes.get("perfil_por_defecto") == n:
-                self.v.ajustes["perfil_por_defecto"] = None
-                PF.guardar_ajustes(self.v.ajustes)
+            for c in J.confs(self.v.ajustes):
+                if c.get("perfil_por_defecto") == n:
+                    c["perfil_por_defecto"] = None
+            PF.guardar_ajustes(self.v.ajustes)
             self.recargar()
 
 
@@ -1377,8 +1399,46 @@ class PaginaJugar(Pagina):
         self.boton.clicked.connect(self._alternar)
         self.b_bandeja = QPushButton(T("Minimizar a la bandeja", "Minimize to tray"))
         self.b_bandeja.clicked.connect(self.v.a_bandeja)
-        self.lay.addWidget(tarjeta(fila(QLabel(T("Perfil", "Profile")), self.combo, None, self.b_bandeja, self.boton,
-                                        estirar=False)))
+        self.t_perfil = tarjeta(fila(QLabel(T("Perfil", "Profile")), self.combo, None, self.b_bandeja, self.boton,
+                                     estirar=False), titulo=" ")
+        self.lay.addWidget(self.t_perfil)
+
+        # --- varios jugadores a la vez (cooperativo local)
+        self.jug = []
+        filas = []
+        for j in v.jugadores:
+            luz, txt = Semaforo(), etiqueta("", None, False)
+            self.jug.append((luz, txt))
+            filas.append(fila(luz, txt))
+        self.b_todos = QPushButton(T("▶  Activar los 2 jugadores", "▶  Enable both players"))
+        self.b_todos.setObjectName("primario")
+        self.b_todos.clicked.connect(self.v.jugar_todos)
+        self.b_xbox = QPushButton(T("Usar mando Xbox 360 en los 2", "Use Xbox 360 controller for both"))
+        self.b_xbox.setToolTip(T("Deja solo la salida Xbox 360 en el perfil de cada jugador (lo más compatible con "
+                                 "juegos cooperativos). Guarda los perfiles después.",
+                                 "Leaves only the Xbox 360 output in each player's profile (the most compatible "
+                                 "choice for co-op games). Save the profiles afterwards."))
+        self.b_xbox.clicked.connect(self.v.usar_xbox_todos)
+        self.t_avisos = etiqueta("", "aviso")
+        self.t_avisos.hide()
+        botones = QVBoxLayout()
+        botones.addWidget(self.b_todos)
+        botones.addWidget(self.b_xbox)
+        datos = QVBoxLayout()
+        for f_ in filas:
+            datos.addLayout(f_)
+        datos.addWidget(self.t_avisos)
+        h2 = QHBoxLayout()
+        h2.addLayout(datos, 1)
+        h2.addLayout(botones)
+        t2 = tarjeta(h2, titulo=T("Dos jugadores (cooperativo local)", "Two players (local co-op)"))
+        t2.setToolTip(T("Cada jugador usa su propio teléfono con la app DSU. Elige el jugador arriba a la izquierda "
+                        "para conectarlo, calibrarlo y elegir su perfil. El Jugador 1 se crea primero: el juego lo ve "
+                        "como el control 1.",
+                        "Each player uses their own phone with the DSU app. Pick the player at the top left to "
+                        "connect it, calibrate it and choose its profile. Player 1 is created first: the game sees "
+                        "it as controller 1."))
+        self.lay.addWidget(t2)
         self.luz_con, self.t_con = Semaforo(), etiqueta("", None, False)
         self.luz_sal, self.t_sal = Semaforo(), etiqueta("", None, False)
         self.t_err = etiqueta("", "error")
@@ -1447,6 +1507,9 @@ class PaginaJugar(Pagina):
         n = self.combo.currentText()
         if n != self.v.perfil["nombre"] and n in PF.listar():
             self.v.poner_perfil(PF.cargar(n), sucio=False)
+            if self.v.jugador.indice > 0:          # el Jugador 2 recuerda su perfil
+                self.v.conf["perfil_por_defecto"] = n
+                PF.guardar_ajustes(self.v.ajustes)
 
     def _alternar(self):
         m = self.v.motor
@@ -1457,14 +1520,46 @@ class PaginaJugar(Pagina):
             self.v.paginas["Conexión"].conectar()
         m.jugar(True)
 
+    def _refrescar_jugadores(self):
+        estados = {DETENIDO: T("sin conectar", "not connected"), BUSCANDO: T("buscando…", "looking…"),
+                   CONECTADO: T("conectado", "connected"), SIN_DATOS: T("sin datos", "no data")}
+        alguno = False
+        for j, (luz, txt) in zip(self.v.jugadores, self.jug):
+            f = j.motor.foto()
+            alguno = alguno or f.jugando
+            ip = J.conf_jugador(self.v.ajustes, j.indice)["ip"] or T("(sin IP)", "(no IP)")
+            ctrl = CT.control(j.perfil.get("control")).nombre
+            if f.jugando:
+                sal = " + ".join(T(s, {"Servidor DSU": "DSU server"}.get(s, s)) for s in f.salidas) \
+                    or T("ninguna salida", "no output")
+            else:
+                sal = T("desactivado", "disabled")
+            marca = "▸ " if j is self.v.jugador else ""
+            txt.setText(f"{marca}<b>{j.nombre}</b> · {j.perfil['nombre']}{' *' if j.sucio else ''} · "
+                        f"{ip} · {estados[f.estado]} · {sal}")
+            txt.setToolTip(str(ctrl))
+            luz.poner(VERDE if f.jugando and f.salidas and f.estado == CONECTADO else
+                      AMBAR if f.jugando or f.estado in (BUSCANDO, CONECTADO) else
+                      ROJO if f.estado == SIN_DATOS else TENUE)
+        self.b_todos.setText(T("■  Desactivar todos", "■  Disable all") if alguno
+                             else T("▶  Activar los 2 jugadores", "▶  Enable both players"))
+        destinos = [(c["ip"], c["puerto"]) for c in J.confs(self.v.ajustes, len(self.v.jugadores))]
+        avisos = "\n".join("⚠ " + str(a) for a in J.avisos(self.v.jugadores, destinos))
+        self.t_avisos.setText(avisos)
+        self.t_avisos.setVisible(bool(avisos))
+        titulo = self.t_perfil.findChild(QLabel, "titulo_tarjeta")
+        if titulo is not None:
+            titulo.setText(T("Perfil y control de ", "Profile and controller for ") + str(self.v.jugador.nombre))
+
     def refrescar(self, f):
+        self._refrescar_jugadores()
         self.dibujo.fase = 0
         self.boton.setText(T("■  Desactivar control", "■  Disable controller") if f.jugando
                            else T("▶  Activar control", "▶  Enable controller"))
         self.boton.setObjectName("rojo" if f.jugando else "verde")
         self.boton.style().unpolish(self.boton)
         self.boton.style().polish(self.boton)
-        ip = self.v.ajustes["ip"]
+        ip = self.v.conf["ip"]
         textos = {DETENIDO: (T("Sin conectar con el dispositivo (se conecta sola al activar)",
                                "Not connected to the device (connects automatically when enabled)"), TENUE),
                   BUSCANDO: (T(f"Buscando el dispositivo en {ip}…", f"Looking for the device at {ip}…"), AMBAR),
@@ -1480,7 +1575,7 @@ class PaginaJugar(Pagina):
                                  "Controller disabled: the game sees no controller from this app."))
             self.luz_sal.poner(TENUE)
         elif f.salidas:
-            puerto = self.v.perfil["salidas"]["dsu_puerto"]
+            puerto = J.puerto_dsu(self.v.perfil, self.v.jugador.indice)
             extra = T(f" · {f.clientes_dsu} cliente(s) DSU en el puerto {puerto}",
                       f" · {f.clientes_dsu} DSU client(s) on port {puerto}") if "Servidor DSU" in f.salidas else ""
             nombres = [T(s, {"Servidor DSU": "DSU server"}.get(s, s)) for s in f.salidas]
@@ -1521,13 +1616,13 @@ class Ventana(QMainWindow):
         super().__init__()
         self.setWindowTitle(f"DSU Pad {VERSION}")
         self.setWindowIcon(icono_app())
-        self.resize(1080, 760)
+        self.resize(1080, 860)
         self.setMinimumSize(940, 640)
         self.ajustes = PF.cargar_ajustes()
-        self.motor = Motor()
         self.vigem_ok = False
-        self.sucio = False
-        self.perfil = self._perfil_inicial()
+        # Cada jugador: su motor, su perfil y su dispositivo. La UI edita uno a la vez (el activo).
+        self.jugadores = [J.Jugador(i, self._perfil_inicial(i)) for i in range(J.MAX_JUGADORES)]
+        self.activo = 0
 
         central = QWidget()
         central.setObjectName("central")
@@ -1535,11 +1630,33 @@ class Ventana(QMainWindow):
         h = QHBoxLayout(central)
         h.setContentsMargins(0, 0, 0, 0)
         h.setSpacing(0)
+        lateral = QWidget()
+        lateral.setObjectName("lateral")
+        lateral.setFixedWidth(170)
+        lv = QVBoxLayout(lateral)
+        lv.setContentsMargins(0, 0, 0, 0)
+        lv.setSpacing(0)
+        cab = QVBoxLayout()
+        cab.setContentsMargins(10, 12, 10, 4)
+        cab.setSpacing(6)
+        lv.addLayout(cab)
+        self.b_jug, self.luz_jug = [], []
+        for j in self.jugadores:
+            b = QPushButton(str(j.nombre))
+            b.setObjectName("jugador")
+            b.setCheckable(True)
+            b.clicked.connect(lambda _c=False, i=j.indice: self.poner_jugador(i))
+            luz = Semaforo()
+            self.b_jug.append(b)
+            self.luz_jug.append(luz)
+            cab.addLayout(fila(luz, b))
+        self.b_jug[0].setChecked(True)
         self.nav = QListWidget()
         self.nav.setObjectName("nav")
-        self.nav.setFixedWidth(170)
+        self.nav.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        lv.addWidget(self.nav, 1)
         self.pila = QStackedWidget()
-        h.addWidget(self.nav)
+        h.addWidget(lateral)
         h.addWidget(self.pila, 1)
         self.paginas = {}
         for nombre, clase in [("Conexión", PaginaConexion), ("Control", PaginaControl),
@@ -1571,14 +1688,114 @@ class Ventana(QMainWindow):
         self.reloj.start(33)
         self._saliendo = False
 
-        if self.ajustes.get("conectar_al_abrir") and self.ajustes.get("ip"):
-            self.paginas["Conexión"].conectar()
-            if self.perfil.get("calibrado"):
-                self.motor.jugar(True)
-                self.ir("Jugar")
+        self._titulo()
+        auto = [j for j in self.jugadores
+                if J.conf_jugador(self.ajustes, j.indice).get("conectar_al_abrir")
+                and J.conf_jugador(self.ajustes, j.indice).get("ip")]
+        for j in auto:
+            self.conectar_jugador(j)
+        jugar = [j.motor for j in auto if j.perfil.get("calibrado")]
+        if jugar:
+            self._activar_en_orden(jugar)
+            self.ir("Jugar")
 
-    def _perfil_inicial(self):
-        nombre = self.ajustes.get("perfil_por_defecto")
+    # -- jugadores
+    @property
+    def jugador(self):
+        return self.jugadores[self.activo]
+
+    @property
+    def motor(self):
+        return self.jugador.motor
+
+    @property
+    def perfil(self):
+        return self.jugador.perfil
+
+    @perfil.setter
+    def perfil(self, p):
+        self.jugador.perfil = p
+
+    @property
+    def sucio(self):
+        return self.jugador.sucio
+
+    @sucio.setter
+    def sucio(self, valor):
+        self.jugador.sucio = valor
+
+    @property
+    def conf(self):
+        """Ajustes de conexión del jugador activo (IP, puerto, recientes, perfil por defecto)."""
+        return J.conf_jugador(self.ajustes, self.activo)
+
+    def poner_jugador(self, indice):
+        """Cambia el jugador que se está editando. Los motores de todos siguen corriendo."""
+        for i, b in enumerate(self.b_jug):
+            b.setChecked(i == indice)
+        if indice == self.activo:
+            return
+        cal = self.paginas["Calibración"]
+        if cal.modo == "pasos":
+            cal.cancelar()          # el asistente escucha al motor del jugador anterior
+        self.activo = indice
+        self.paginas["Conexión"].al_cambiar_jugador()
+        for p in self.paginas.values():
+            p.al_cambiar_perfil()
+        self.pila.currentWidget().al_mostrar()
+        self._titulo()
+        self.statusBar().showMessage(T(f"Editando: {self.jugador.nombre}", f"Editing: {self.jugador.nombre}"), 3000)
+
+    def conectar_jugador(self, j):
+        c = J.conf_jugador(self.ajustes, j.indice)
+        if j is self.jugador:
+            self.paginas["Conexión"].conectar()
+        elif c.get("ip"):
+            j.motor.conectar(c["ip"], c["puerto"], j.perfil)
+
+    def _activar_en_orden(self, motores):
+        threading.Thread(target=J.activar_en_orden, args=(motores,), name="activar-jugadores",
+                         daemon=True).start()
+
+    def jugar_todos(self):
+        """Activa (o desactiva) a todos los jugadores con IP, en orden: Jugador 1 primero."""
+        if any(j.motor.jugando for j in self.jugadores):
+            for j in self.jugadores:
+                j.motor.jugar(False)
+            return
+        listos, sin_ip = [], []
+        for j in self.jugadores:
+            if j is self.jugador:
+                ip = self.paginas["Conexión"].ip.currentText().strip() or self.conf["ip"]
+            else:
+                ip = J.conf_jugador(self.ajustes, j.indice)["ip"]
+            if not ip:
+                sin_ip.append(str(j.nombre))
+                continue
+            if j.motor.estado == DETENIDO:
+                self.conectar_jugador(j)
+            listos.append(j.motor)
+        if sin_ip:
+            self.statusBar().showMessage(T("Falta la IP de: ", "Missing IP for: ") + ", ".join(sin_ip) +
+                                         T(" (elígelo arriba a la izquierda y ve a «Conexión»)",
+                                           " (select it at the top left and go to «Connection»)"), 6000)
+        if listos:
+            self._activar_en_orden(listos)
+
+    def usar_xbox_todos(self):
+        for j in self.jugadores:
+            j.poner_perfil(J.solo_xbox(j.perfil), sucio=True)
+        for p in self.paginas.values():
+            p.al_cambiar_perfil()
+        self._titulo()
+        self.statusBar().showMessage(T("Los 2 jugadores usan ahora solo el mando Xbox 360. Guarda cada perfil para "
+                                       "conservarlo.", "Both players now use only the Xbox 360 controller. Save each "
+                                       "profile to keep it."), 6000)
+
+    def _perfil_inicial(self, indice=0):
+        nombre = J.conf_jugador(self.ajustes, indice).get("perfil_por_defecto")
+        if not nombre and indice > 0:
+            nombre = self.ajustes.get("perfil_por_defecto")
         nombres = PF.listar()
         for n in ([nombre] if nombre else []) + nombres:
             if n in nombres:
@@ -1601,9 +1818,7 @@ class Ventana(QMainWindow):
 
     # -- perfil
     def poner_perfil(self, perfil, sucio, avisar=True):
-        self.perfil = perfil
-        self.sucio = sucio
-        self.motor.poner_perfil(perfil)
+        self.jugador.poner_perfil(perfil, sucio)
         if avisar:
             for p in self.paginas.values():
                 p.al_cambiar_perfil()
@@ -1617,8 +1832,8 @@ class Ventana(QMainWindow):
                                                                "Could not save the profile: ") + str(err))
             return
         self.sucio = False
-        if not self.ajustes.get("perfil_por_defecto") or self.ajustes["perfil_por_defecto"] not in PF.listar():
-            self.ajustes["perfil_por_defecto"] = self.perfil["nombre"]
+        if not self.conf.get("perfil_por_defecto") or self.conf["perfil_por_defecto"] not in PF.listar():
+            self.conf["perfil_por_defecto"] = self.perfil["nombre"]
             PF.guardar_ajustes(self.ajustes)
         self.paginas["Perfiles"].recargar()
         self.paginas["Jugar"]._llenar()
@@ -1627,7 +1842,8 @@ class Ventana(QMainWindow):
                                        f"Profile «{self.perfil['nombre']}» saved"), 4000)
 
     def _titulo(self):
-        self.setWindowTitle(f"DSU Pad {VERSION} — {self.perfil['nombre']}{' *' if self.sucio else ''}")
+        self.setWindowTitle(f"DSU Pad {VERSION} — {self.jugador.nombre}: "
+                            f"{self.perfil['nombre']}{' *' if self.sucio else ''}")
 
     # -- navegación
     def ir(self, nombre):
@@ -1638,6 +1854,11 @@ class Ventana(QMainWindow):
         self.pila.currentWidget().al_mostrar()
 
     def _tic(self):
+        for j, luz in zip(self.jugadores, self.luz_jug):
+            m = j.motor
+            luz.poner(VERDE if m.jugando and m.estado == CONECTADO else
+                      AMBAR if m.estado in (BUSCANDO, CONECTADO) or m.jugando else
+                      ROJO if m.estado == SIN_DATOS else TENUE)
         f = self.motor.foto()
         self.pila.currentWidget().refrescar(f)
         cal = self.paginas["Calibración"]
@@ -1665,18 +1886,24 @@ class Ventana(QMainWindow):
         self.close()
 
     def closeEvent(self, ev):
-        if self.sucio and self.isVisible():
+        for j in self.jugadores:
+            if not (j.sucio and self.isVisible()):
+                continue
+            nom = j.perfil["nombre"]
             r = QMessageBox.question(self, T("Cambios sin guardar", "Unsaved changes"),
-                                     T(f"El perfil «{self.perfil['nombre']}» tiene cambios sin guardar. ¿Guardarlos?",
-                                       f"Profile «{self.perfil['nombre']}» has unsaved changes. Save them?"),
+                                     T(f"{j.nombre}: el perfil «{nom}» tiene cambios sin guardar. ¿Guardarlos?",
+                                       f"{j.nombre}: profile «{nom}» has unsaved changes. Save them?"),
                                      QMessageBox.Yes | QMessageBox.No | QMessageBox.Cancel)
             if r == QMessageBox.Cancel:
                 ev.ignore()
                 return
             if r == QMessageBox.Yes:
+                anterior, self.activo = self.activo, j.indice
                 self.guardar_perfil()
+                self.activo = anterior
         self.reloj.stop()
-        self.motor.detener()
+        for j in self.jugadores:
+            j.motor.detener()
         self.bandeja.hide()
         ev.accept()
         QApplication.quit()
