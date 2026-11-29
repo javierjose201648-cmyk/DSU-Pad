@@ -167,7 +167,8 @@ class _Pad(ctypes.Structure):
 
 
 class _Estado(ctypes.Structure):
-    _fields_ = [("dwPacketNumber", ctypes.c_uint), ("Gamepad", _Pad)]
+    # _reservado: XInputGetStateEx puede escribir 4 bytes más que XInputGetState
+    _fields_ = [("dwPacketNumber", ctypes.c_uint), ("Gamepad", _Pad), ("_reservado", ctypes.c_uint)]
 
 
 XI_A, XI_Y = 0x1000, 0x8000
@@ -181,12 +182,16 @@ def xinput():
     if not ok:
         pytest.skip("ViGEmBus no disponible: " + msg)
     dll = ctypes.windll.xinput1_4
+    try:
+        estado = dll[100]            # XInputGetStateEx (sin nombre): también reporta el botón Guía
+    except (AttributeError, OSError):
+        estado = dll.XInputGetState
 
     def leer():
         out = {}
         for i in range(4):
             e = _Estado()
-            if dll.XInputGetState(i, ctypes.byref(e)) == 0:
+            if estado(i, ctypes.byref(e)) == 0:
                 out[i] = e.Gamepad
         return out
     return leer

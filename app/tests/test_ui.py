@@ -204,7 +204,7 @@ def test_flujo_completo_de_la_interfaz(qt, tmp_path, monkeypatch):
         v2.close()
 
 
-@pytest.mark.parametrize("control", ["wii-classic", "wii-remote"])
+@pytest.mark.parametrize("control", ["wii-classic", "wii-remote", "xbox-360"])
 def test_interfaz_con_classic_y_wii_remote(qt, tmp_path, monkeypatch, control):
     """Elegir el control en la página Control, calibrar, ver botones y sticks en Jugar."""
     monkeypatch.setenv("DSU_PAD_DATOS", str(tmp_path))
@@ -231,7 +231,7 @@ def test_interfaz_con_classic_y_wii_remote(qt, tmp_path, monkeypatch, control):
 
         v.ir("Calibración")
         cal = v.paginas["Calibración"]
-        dos = control == "wii-classic"
+        dos = len(CT.control(control).sticks) > 1
         assert cal.filas["stickd"].isVisibleTo(cal) == dos
         assert cal.filas["stick"].isVisibleTo(cal) == dos
         cal.iniciar()

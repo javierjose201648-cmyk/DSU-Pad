@@ -71,7 +71,8 @@ def test_classic_stick_derecho_llega_al_estado_logico():
     assert log.rx == 0
 
 
-@pytest.mark.parametrize("control,ejes", [("wii-classic", EJES_LADO), ("wii-remote", EJES_FISICA)])
+@pytest.mark.parametrize("control,ejes", [("wii-classic", EJES_LADO), ("wii-remote", EJES_FISICA),
+                                          ("xbox-360", EJES_LADO)])
 def test_asistente_con_robot(control, ejes):
     with SimuladorApp(control=control) as sim:
         base = PF.perfil_por_defecto(control=control)

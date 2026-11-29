@@ -176,7 +176,49 @@ WII_REMOTE = Control(
     nota=L("Sin stick. Para juegos de Wii en Dolphin o juegos que se manejen con cruceta y movimiento.",
            "No stick. For Wii games in Dolphin or games played with d-pad and motion."))
 
-CONTROLES = {c.id: c for c in (JOYCON_IZQ, WII_CLASSIC, WII_REMOTE)}
+# ------------------------------------------------------------------ Xbox 360
+# Coordenadas: captura del modo «Xbox 360» de DSU Controller en un iPhone (924 × 2000).
+# Se usa acostado como el Classic: arriba del teléfono a TU izquierda. Así LT/LB quedan
+# arriba a la izquierda, RT/RB arriba a la derecha, el stick de arriba del teléfono es el
+# IZQUIERDO, la cruceta queda abajo a la izquierda y A B X Y arriba a la derecha.
+# Bits esperados: por posición, como manda la app el Classic (verificado). SUPUESTO hasta
+# probarlo con el teléfono: el asistente vuelve a medir cada botón.
+XBOX_360 = Control(
+    "xbox-360", L("Xbox 360 (control completo)", "Xbox 360 (full controller)"), 924, 2000,
+    [
+        B("X_A", L("el botón A", "the A button"), "A", "A", "circ", (531, 1641, 67)),
+        B("X_B", L("el botón B", "the B button"), "B", "B", "circ", (665, 1776, 67)),
+        B("X_X", L("el botón X", "the X button"), "X", "X", "circ", (665, 1507, 67)),
+        B("X_Y", L("el botón Y", "the Y button"), "Y", "Y", "circ", (800, 1641, 67)),
+        B("LB", "LB", "LB", "L1", "rect", (517, 661, 122, 151)),
+        B("RB", "RB", "RB", "R1", "rect", (517, 1199, 122, 151)),
+        B("LT", "LT", "LT", "L2", "rect", (663, 661, 152, 199), "morado"),
+        B("RT", "RT", "RT", "R2", "rect", (663, 1152, 152, 199), "morado"),
+        B("VISTA", L("el botón Vista (los dos cuadritos)", "the View button (two squares)"), L("Vista", "View"),
+          "SELECT", "circ", (412, 826, 36), "fondo", "⧉"),
+        B("VERDE", L("el ícono verde (en medio)", "the green icon (center)"), L("Ícono verde (Guía)", "Green icon (Guide)"),
+          "HOME", "circ", (412, 1006, 36), "fondo", "⌂"),
+        B("MENU", L("el botón Menú (las tres rayitas)", "the Menu button (three lines)"), L("Menú", "Menu"),
+          "START", "circ", (412, 1187, 36), "fondo", "≡"),
+        B("D_ARRIBA", L("la flecha de TU arriba", "the arrow pointing to YOUR up"), L("Cruceta ↑", "D-pad ↑"),
+          "ARRIBA", "circ", (255, 586, 50), corto="↑"),
+        B("D_DER", L("la flecha de TU derecha", "the arrow pointing to YOUR right"), L("Cruceta →", "D-pad →"),
+          "DER", "circ", (180, 661, 50), corto="→"),
+        B("D_ABAJO", L("la flecha de TU abajo", "the arrow pointing to YOUR down"), L("Cruceta ↓", "D-pad ↓"),
+          "ABAJO", "circ", (105, 586, 50), corto="↓"),
+        B("D_IZQ", L("la flecha de TU izquierda", "the arrow pointing to YOUR left"), L("Cruceta ←", "D-pad ←"),
+          "IZQ", "circ", (180, 511, 50), corto="←"),
+    ],
+    {"izq": (665, 393, 80), "der": (180, 1500, 80)},
+    {"lado": "Acostado (LT y RT arriba) — como un control de Xbox"},
+    {"lado": STICK_Y_ARRIBA_CERO},
+    {"lado": GYRO_LADO},
+    nota=L("Como un control de Xbox: 2 sticks, A B X Y, LB RB LT RT, cruceta, Vista, Menú y el ícono verde (Guía). "
+           "La pantalla no tiene L3/R3 (clic de los sticks).",
+           "Like an Xbox controller: 2 sticks, A B X Y, LB RB LT RT, d-pad, View, Menu and the green icon (Guide). "
+           "The screen has no L3/R3 (stick clicks)."))
+
+CONTROLES = {c.id: c for c in (JOYCON_IZQ, WII_CLASSIC, WII_REMOTE, XBOX_360)}
 
 
 def control(ident):

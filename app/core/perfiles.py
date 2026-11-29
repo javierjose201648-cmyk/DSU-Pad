@@ -70,7 +70,7 @@ MAPEO_FISICA = {
 }
 
 NOMBRES_CONTROL = {"joycon-izq": L("Joy-Con izquierdo (Longshot)", "Left Joy-Con (Longshot)"),
-                   "wii-classic": "Wii Classic", "wii-remote": "Wii Remote"}
+                   "wii-classic": "Wii Classic", "wii-remote": "Wii Remote", "xbox-360": "Xbox 360"}
 
 
 def _stick_cfg(matriz):
@@ -116,7 +116,9 @@ def perfil_por_defecto(orientacion=None, nombre=None, control="joycon-izq"):
         "accel": {"escala": 1.0, "signo": 1},
         "gyro_stick": {"activo": False, "max_dps": 150.0, "zona_muerta": 6.0,
                        "invertir_x": False, "invertir_y": False},
-        "salidas": {"ds4": True, "xbox": False, "dsu": False, "dsu_puerto": 26761},
+        # el modo Xbox 360 del teléfono sale por defecto como un mando Xbox 360 (XInput)
+        "salidas": {"ds4": ctrl.id != "xbox-360", "xbox": ctrl.id == "xbox-360", "dsu": False,
+                    "dsu_puerto": 26761},
     }
 
 

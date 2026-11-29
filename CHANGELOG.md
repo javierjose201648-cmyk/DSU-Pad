@@ -9,6 +9,10 @@
 - Warnings when both players point to the same device or mix controller types; each player's DSU server uses its own
   port (profile port + player number).
 - `--simulador --simulador2` starts two simulated devices to try two players without phones.
+- New layout: **Xbox 360** (the DSU Controller app's Xbox mode), held landscape with the top of the phone to the
+  left. Each button is sent as what it says (A B X Y, LB RB LT RT, d-pad, View, Menu, Guide) and new profiles for
+  it use the virtual Xbox 360 output by default. The button bits are an assumption until tested with a phone; the
+  wizard measures every button anyway.
 
 ## 1.2.1
 

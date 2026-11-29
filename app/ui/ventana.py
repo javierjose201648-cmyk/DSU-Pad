@@ -392,7 +392,9 @@ class PaginaControl(Pagina):
                   "wii-classic": T("Wii Classic — control completo: 2 sticks, a b x y, L R ZL ZR, cruceta",
                                    "Wii Classic — full controller: 2 sticks, a b x y, L R ZL ZR, d-pad"),
                   "wii-remote": T("Wii Remote — cruceta, A, B, 1, 2 y movimiento",
-                                  "Wii Remote — d-pad, A, B, 1, 2 and motion")}
+                                  "Wii Remote — d-pad, A, B, 1, 2 and motion"),
+                  "xbox-360": T("Xbox 360 — control completo: 2 sticks, A B X Y, LB RB LT RT, cruceta",
+                                "Xbox 360 — full controller: 2 sticks, A B X Y, LB RB LT RT, d-pad")}
         for cid in CT.CONTROLES:
             r = QRadioButton(textos[cid])
             r.toggled.connect(lambda on, c=cid: on and self._cambio_control(c))
@@ -456,6 +458,19 @@ class PaginaControl(Pagina):
                 "the bottom, like a regular gamepad.\n\nEach button is sent as what it says: a = A, b = B, x = X, "
                 "y = Y, L/R, ZL/ZR, d-pad, − + and Home. AL and AR are the stick clicks (L3/R3). Use it for games "
                 "that need a full controller."))
+        elif cid == "xbox-360":
+            self.dibujo.etiquetas = {"VISTA": "Back", "VERDE": "Guide", "MENU": "Start"}
+            self.explica.setText(T(
+                "Acuesta el teléfono con la parte de arriba a tu IZQUIERDA: LT/LB quedan arriba a la izquierda, "
+                "RT/RB arriba a la derecha, el stick izquierdo arriba y la cruceta abajo, como un control de Xbox."
+                "\n\nCada botón sale como lo que dice: A, B, X, Y, LB/RB, LT/RT, cruceta, Vista (Back), Menú "
+                "(Start) y el ícono verde (Guía). Usa la salida «Xbox 360 virtual» para juegos de PC como It Takes "
+                "Two. La pantalla no tiene clic de sticks (L3/R3).",
+                "Hold the phone landscape with its top to your LEFT: LT/LB end up top left, RT/RB top right, the "
+                "left stick on top and the d-pad below, like an Xbox controller.\n\nEach button is sent as what it "
+                "says: A, B, X, Y, LB/RB, LT/RT, d-pad, View (Back), Menu (Start) and the green icon (Guide). Use the "
+                "«Virtual Xbox 360» output for PC games such as It Takes Two. The screen has no stick clicks "
+                "(L3/R3)."))
         elif cid == "wii-remote":
             self.dibujo.etiquetas = {"W_A": "✕", "W_B": "□", "UNO": "△", "DOS": "○"}
             self.explica.setText(T(
@@ -1120,7 +1135,9 @@ class PaginaAjustes(Pagina):
              "wii-classic": T("Si un stick va al revés, corrígelo en la sección Sticks de abajo.",
                               "If a stick is inverted, fix it in the Sticks section below."),
              "wii-remote": T("El Wii Remote no tiene stick: la sección Stick no hace nada con este control.",
-                             "The Wii Remote has no stick: the Stick section does nothing for this controller.")}[cid])
+                             "The Wii Remote has no stick: the Stick section does nothing for this controller."),
+             "xbox-360": T("Si un stick va al revés, corrígelo en la sección Sticks de abajo.",
+                           "If a stick is inverted, fix it in the Sticks section below.")}[cid])
 
     def _avisos(self):
         s = self.v.perfil["salidas"]
@@ -1480,6 +1497,10 @@ class PaginaJugar(Pagina):
         corto = {"A": "✕ (B)", "B": "○ (A)", "X": "□ (Y)", "Y": "△ (X)", "L1": "L", "R1": "R", "L2": "ZL",
                  "R2": "ZR", "SELECT": "−", "START": "+", "HOME": "Home", "ARRIBA": "↑", "ABAJO": "↓",
                  "IZQ": "←", "DER": "→", "L3": "L3", "R3": "R3", "TOUCH": "Touch"}
+        if CT.control(self.v.perfil.get("control")).id == "xbox-360":
+            # nombres de Xbox (lo que verá el juego con la salida Xbox 360)
+            corto.update(A="A", B="B", X="X", Y="Y", L1="LB", R1="RB", L2="LT", R2="RT", SELECT="Back",
+                         START="Start", HOME="Guide")
         f2f = fuente_a_fisicos(self.v.perfil)
         for salida, fuente in self.v.perfil["mapeo"].items():
             for fis in f2f.get(fuente, []):
@@ -1489,7 +1510,8 @@ class PaginaJugar(Pagina):
         if cid == "joycon-izq":
             mostrar = lambda k: k.startswith("F_") or k == "VERDE"  # noqa: E731
         else:
-            mostrar = lambda k: k in ("C_A", "C_B", "C_X", "C_Y", "AL", "AR", "W_A", "W_B", "UNO", "DOS")  # noqa: E731
+            mostrar = lambda k: k in ("C_A", "C_B", "C_X", "C_Y", "AL", "AR", "W_A", "W_B", "UNO", "DOS",  # noqa: E731
+                                      "VISTA", "MENU")
         self.dibujo.etiquetas = {k: " ".join(val) for k, val in inv.items() if mostrar(k)}
 
     def _llenar(self):

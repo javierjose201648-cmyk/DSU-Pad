@@ -17,6 +17,7 @@
 | `test_ui.py` | The whole interface against the simulator for all three layouts, saving and reopening a profile. |
 | `test_jugadores.py` | Two players: per-player settings, DSU server ports, warnings, two simulated devices feeding two engines independently, creation order, and two real virtual Xbox 360 controllers read back through XInput (skipped without ViGEmBus). |
 | `test_ui_jugadores.py` | The interface with two simulated devices: separate connection, calibrating only Player 2, enabling both, Xbox for both, saving and reopening. |
+| `test_xbox360.py` | Xbox 360 layout: default profile, drawing positions when held landscape, and every phone button, trigger and stick read back from a virtual Xbox 360 through XInput (skipped without ViGEmBus). |
 | `test_i18n.py` | English by default, Spanish strings, language switch saved in the settings. |
 
 `app/tests/simulador.py` reproduces a phone DSU app: slot 1, ~54 packets/s with ~33 new motion samples/s, repeated
@@ -30,6 +31,7 @@ timestamps, and the button bits of each layout.
 | Longshot recognizes the virtual DS4 with gyro and integrates rotation | ✓ | ✓ |
 | Wii Classic: 17 buttons and both sticks through the virtual DS4 into SDL | ✓ | ✓ (also in an emulator) |
 | Wii Remote: buttons and motion | ✓ | not yet |
+| Xbox 360 layout: every button, both triggers and both sticks into a virtual Xbox 360 (read through XInput) | ✓ | not yet |
 | DSU server against a real Dolphin | — | not yet (tested with a test client) |
 | Two players: two virtual Xbox 360 controllers, each fed by its own device, in XInput order | ✓ | not yet (no game tested with two players) |
 | Installing ViGEmBus from the app | — | not yet |

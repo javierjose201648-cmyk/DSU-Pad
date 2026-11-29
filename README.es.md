@@ -55,6 +55,7 @@ dispositivo DSU ──Wi-Fi / UDP 26760──▶ DSU Pad ──▶ DualShock 4 v
 | Joy-Con izquierdo | 1 | ZL, SL, SR, −, +, Home, 4 flechas | De lado: Longshot y la mayoría de juegos | Verificado con un dispositivo real |
 | Wii Classic | 2 | a b x y, L R ZL ZR, AL/AR (L3/R3), cruceta, − + Home | Juegos que piden un control completo | Verificado con un dispositivo real |
 | Wii Remote | 0 | A, B, 1, 2, cruceta, − + Home | Dolphin y juegos con cruceta + movimiento | Solo con simulador |
+| Xbox 360 | 2 | A B X Y, LB RB LT RT, cruceta, Vista, Menú, Guía (sin L3/R3) | Acostado: juegos de PC con el Xbox 360 virtual (cooperativo local) | Solo con simulador |
 
 Los botones de Wii Classic y Wii Remote salen de los perfiles oficiales de Dolphin que publica el desarrollador de la
 app DSU Controller; el Wii Classic además se comprobó con un dispositivo real. De todos modos, el asistente mide cada

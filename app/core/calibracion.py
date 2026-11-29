@@ -211,6 +211,8 @@ class Asistente:
                     if lado else T("vertical (ZL y L arriba)", "upright (ZL and L on top)"))
         elif self.control.id == "wii-classic":
             como = T("acostado (ZL y ZR arriba, sticks abajo)", "landscape (ZL and ZR on top, sticks at the bottom)")
+        elif self.control.id == "xbox-360":
+            como = T("acostado (LT y RT arriba)", "landscape (LT and RT on top)")
         else:
             como = T("vertical, apuntando a la pantalla", "upright, pointing at the screen")
         fis = self.perfil.get("fisicos") or {}
